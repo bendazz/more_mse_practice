@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MSE Practice</title>
+  <style>
+    :root {
+      --bg: #0f172a; /* slate-900 */
+      --panel: #111827; /* gray-900 */
+      --text: #e5e7eb; /* gray-200 */
+      --muted: #9ca3af; /* gray-400 */
+      --accent: #22d3ee; /* cyan-400 */
+      --accent-2: #a78bfa; /* violet-400 */
+      --danger: #f87171; /* red-400 */
+      --ok: #34d399; /* emerald-400 */
+      --card: #0b1220;
+      --border: #1f2937; /* gray-800 */
+    }
+    html, body { height: 100%; }
+    body { margin: 0; background: radial-gradient(1000px 600px at 10% 0%, #0b132b, #0f172a 60%); color: var(--text); font: 16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 24px; }
+    header { display: flex; gap: 16px; align-items: baseline; justify-content: space-between; margin-bottom: 20px; }
+    h1 { font-size: 1.6rem; margin: 0; letter-spacing: 0.3px; }
+    .sub { color: var(--muted); font-size: 0.95rem; }
+
+    .panel { background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 900px) { .grid { grid-template-columns: 320px 1fr; } }
+
+    .controls { display: grid; gap: 12px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; }
+    select, input[type="number"] { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: #0a0f1f; color: var(--text); }
+
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  button { cursor: pointer; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: #0a0f1f; color: var(--text); transition: transform .02s ease, background .2s ease, border-color .2s ease; }
+  button:not(.btn-accent):hover { background: #0c1326; border-color: #2a3a57; }
+    button:active { transform: translateY(1px); }
+    .btn-accent { background: linear-gradient(90deg, #14b8a6, #22d3ee); color: #062226; border: none; font-weight: 700; }
+  .btn-accent:hover { filter: brightness(1.05); color: #062226; }
+
+    .problem, .solution { padding: 14px; border-radius: 10px; background: rgba(10,15,31,0.6); border: 1px dashed #1f2a44; }
+
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+
+    details { border-radius: 10px; overflow: hidden; background: rgba(12,18,36,0.7); border: 1px solid var(--border); }
+    summary { list-style: none; cursor: pointer; padding: 12px 16px; font-weight: 700; background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); }
+    summary::-webkit-details-marker { display: none; }
+
+    table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    tfoot td { font-weight: 800; }
+
+    .muted { color: var(--muted); }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; background: #0a0f1f; border: 1px solid var(--border); }
+    .kbd { border: 1px solid var(--border); border-bottom-width: 3px; padding: 2px 6px; border-radius: 6px; background: #0a0f1f; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>MSE Practice</h1>
+      <div class="btns">
+        <button id="new" class="btn-accent">New problem</button>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div class="problem" id="problem"></div>
+      <details id="solution" style="margin-top:12px">
+        <summary>Reveal solution</summary>
+        <div class="solution" id="solutionBody"></div>
+      </details>
+    </section>
+  </div>
+
+  <script>
+  (function() {
+    const $ = (sel) => document.querySelector(sel);
+    const problemDiv = $('#problem');
+    const solutionDetails = $('#solution');
+    const solutionBody = $('#solutionBody');
+    const newBtn = $('#new');
+
+    function randInt(min, max) {
+      min = Math.ceil(min); max = Math.floor(max);
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+    function choice(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    function generateProblem(opts) {
+      const { modelMode = 'mixed', n = 3, min = -5, max = 5 } = opts || {};
+
+      // Decide model type
+      const model = modelMode === 'mixed' ? choice(['y=b','y=ax']) : modelMode;
+
+      // Sample parameters for underlying truth just to make coherent numbers
+      let a = 0, b = 0;
+      if (model === 'y=b') {
+        b = randInt(Math.max(min, -8), Math.min(max, 8));
+      } else { // y=ax
+        // avoid 0 slope most of the time
+        do { a = randInt(-5, 5); } while (a === 0);
+      }
+
+      // Generate x values (for y=b we still show x, but prediction ignores x)
+      const xs = [];
+      const used = new Set();
+      while (xs.length < n) {
+        const x = randInt(min, max);
+        const key = String(x);
+        if (!used.has(key)) { used.add(key); xs.push(x); }
+      }
+      xs.sort((p,q)=>p-q);
+
+      // Generate y values with small noise so it's not exact fit
+      const points = xs.map(x => {
+        let yTrue = model === 'y=b' ? b : a * x;
+        const noise = randInt(-2, 2);
+        const y = yTrue + noise;
+        return { x, y };
+      });
+
+      // For the practice prompt, we do not require students to estimate parameters; equation given is the stated model form (no parameter). Students compute predictions with that form using a or b that best fits? The prompt needs clarity.
+      // Based on request: "given two or three points and either an equation of the form y = b or y = ax" — interpret as: Give a specific numeric equation y = b0 or y = a0 x. So include numeric parameter.
+      // Let's pick a displayed parameter (b0 or a0) that is simple integer, not necessarily the generating one, to ensure non-zero residuals.
+      let shownA = null, shownB = null;
+      if (model === 'y=b') {
+        shownB = randInt(Math.max(min, -8), Math.min(max, 8));
+        // avoid perfectly matching all y values
+        if (points.every(p => p.y === shownB)) {
+          shownB += (shownB === max ? -1 : 1);
+        }
+      } else {
+        do { shownA = randInt(-5, 5); } while (shownA === 0);
+        if (points.every(p => shownA * p.x === p.y)) {
+          shownA += 1;
+        }
+      }
+
+      const predict = (x) => model === 'y=b' ? shownB : shownA * x;
+      const rows = points.map(p => {
+        const yhat = predict(p.x);
+        const err = p.y - yhat;
+        const se = err * err;
+        return { ...p, yhat, err, se };
+      });
+      const mse = rows.reduce((s,r)=>s + r.se, 0) / rows.length;
+
+      const modelText = model === 'y=b' ? `y = ${shownB}` : `y = ${shownA}\u00B7x`;
+
+      return { model, modelText, points, rows, mse, n, shownA, shownB };
+    }
+
+    function fmt(n, digits=3) {
+      return Number.isInteger(n) ? String(n) : n.toFixed(digits);
+    }
+
+    function renderProblem(pr) {
+      const pts = pr.points.map(p => `(${p.x}, ${p.y})`).join(', ');
+      problemDiv.innerHTML = `
+        <div style="display:flex; align-items:baseline; gap:8px">
+          <span class="muted" style="font-weight:600">Model:</span>
+          <span class="mono" style="font-weight:800; font-size:1.1rem">${pr.modelText}</span>
+        </div>
+        <div style="margin-top:10px">
+          Given the points: <span class="mono">${pts}</span>
+        </div>
+        <div class="muted" style="margin-top:6px">Compute the Mean Squared Error (MSE) of this model on these points.</div>
+      `;
+    }
+
+    function renderSolution(pr) {
+      const rows = pr.rows.map(r => `
+        <tr>
+          <td>(${r.x}, ${r.y})</td>
+          <td>${fmt(r.yhat)}</td>
+          <td>${fmt(r.err)}</td>
+          <td>${fmt(r.se)}</td>
+        </tr>
+      `).join('');
+      const sumSE = pr.rows.reduce((s,r)=>s+r.se,0);
+      const mseFrac = `${fmt(sumSE)}/${pr.rows.length}`;
+      const mseDec = fmt(pr.mse, 4);
+
+      solutionBody.innerHTML = `
+        <div style="margin-bottom:10px">
+          Model: <span class="mono" style="font-weight:800">${pr.modelText}</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Point (x, y)</th>
+              <th>Prediction (ŷ)</th>
+              <th>Error (y − ŷ)</th>
+              <th>Squared error</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3" style="text-align:right">Sum of squared errors</td>
+              <td>${fmt(sumSE)}</td>
+            </tr>
+            <tr>
+              <td colspan="3" style="text-align:right">MSE = SSE / n</td>
+              <td>${mseFrac} = <strong>${mseDec}</strong></td>
+            </tr>
+          </tfoot>
+        </table>
+      `;
+    }
+
+    function toQuery(pr) {
+      const pts = pr.points.map(p => `${p.x}:${p.y}`).join(';');
+      const m = pr.model === 'y=b' ? `b:${pr.shownB}` : `a:${pr.shownA}`;
+      return `m=${encodeURIComponent(m)}&pts=${encodeURIComponent(pts)}`;
+    }
+    function fromQuery(q) {
+      const u = new URLSearchParams(q);
+      const m = u.get('m');
+      const pts = u.get('pts');
+      if (!m || !pts) return null;
+      const [kind, valStr] = m.split(':');
+      let model, shownA = null, shownB = null;
+      if (kind === 'b') { model = 'y=b'; shownB = Number(valStr); }
+      else if (kind === 'a') { model = 'y=ax'; shownA = Number(valStr); }
+      else return null;
+      const points = pts.split(';').map(s=>{
+        const [x,y] = s.split(':').map(Number);
+        return { x, y };
+      });
+      const n = points.length;
+      const predict = (x) => model === 'y=b' ? shownB : shownA * x;
+      const rows = points.map(p => {
+        const yhat = predict(p.x);
+        const err = p.y - yhat;
+        const se = err * err;
+        return { ...p, yhat, err, se };
+      });
+      const mse = rows.reduce((s,r)=>s + r.se, 0) / rows.length;
+      const modelText = model === 'y=b' ? `y = ${shownB}` : `y = ${shownA}\u00B7x`;
+      return { model, modelText, points, rows, mse, n, shownA, shownB };
+    }
+
+    function newProblem() {
+      const cfg = {
+        modelMode: 'mixed',
+        n: Math.random() < 0.5 ? 2 : 3,
+        min: -5,
+        max: 5
+      };
+      let pr;
+      let guard = 0;
+      do {
+        pr = generateProblem(cfg);
+        guard++;
+        // ensure not all residuals are zero
+      } while (pr.rows.every(r=>r.err===0) && guard < 5);
+
+      renderProblem(pr);
+      renderSolution(pr);
+
+      // update URL (no reload)
+      const query = toQuery(pr);
+      const url = `${location.pathname}?${query}`;
+      history.replaceState(null, '', url);
+
+      solutionDetails.open = false;
+      return pr;
+    }
+
+    // Event wiring
+    newBtn.addEventListener('click', newProblem);
+    document.addEventListener('keydown', (e)=>{
+      if (e.key.toLowerCase() === 'n') { e.preventDefault(); newProblem(); }
+      if (e.key.toLowerCase() === 's') { e.preventDefault(); solutionDetails.open = !solutionDetails.open; }
+    });
+
+    // Load from URL if present
+    const from = fromQuery(location.search.slice(1));
+    if (from) {
+      renderProblem(from); renderSolution(from);
+    } else {
+      newProblem();
+    }
+  })();
+  </script>
+</body>
+</html>
